@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard PawFolio</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-color: #4361ee;
+            --success-color: #4cc9f0;
+            --warning-color: #f72585;
+            --info-color: #7209b7;
+        }
+        
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .dashboard-header {
+            background: linear-gradient(135deg, #4361ee, #3a0ca3);
+            color: white;
+            padding: 1.5rem 0;
+            border-radius: 0 0 20px 20px;
+            margin-bottom: 2rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        
+        .metric-card {
+            border-radius: 12px;
+            border: none;
+            transition: transform 0.3s, box-shadow 0.3s;
+            cursor: pointer;
+            height: 100%;
+        }
+        
+        .metric-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 15px rgba(0,0,0,0.1);
+        }
+        
+        .card {
+            border-radius: 12px;
+            border: none;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            margin-bottom: 1.5rem;
+        }
+        
+        .card-header {
+            background-color: white;
+            border-bottom: 1px solid #eee;
+            font-weight: 600;
+            padding: 1rem 1.25rem;
+        }
+        
+        .loading-spinner {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 200px;
+        }
+        
+        .environment-status {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+        
+        .status-ok {
+            color: #4ade80;
+        }
+        
+        .status-warning {
+            color: #f59e0b;
+        }
+        
+        .status-danger {
+            color: #ef4444;
+        }
+        
+        .nav-tabs .nav-link.active {
+            font-weight: 600;
+            border-bottom: 3px solid var(--primary-color);
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+        
+        .last-updated {
+            font-size: 0.8rem;
+            color: #6c757d;
+            text-align: right;
+            margin-top: 10px;
+        }
+        
+        .refresh-btn {
+            background: transparent;
+            border: none;
+            color: #6c757d;
+            cursor: pointer;
+            transition: color 0.3s, transform 0.3s;
+        }
+        
+        .refresh-btn:hover {
+            color: var(--primary-color);
+            transform: rotate(180deg);
+        }
+        
+        .paw-icon {
+            display: inline-block;
+            margin-right: 8px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="dashboard-header">
+        <div class="container">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h3 mb-0">🐾 Dashboard PawFolio</h1>
+                    <p class="mb-0">Monitoramento completo do seu pet shop</p>
+                </div>
+                <div class="d-flex align-items-center">
+                    <span class="me-3" id="last-updated-text">Última atualização: <span id="last-updated-time">Agora</span></span>
+                    <button class="refresh-btn" id="refresh-btn" title="Atualizar dados">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="bi bi-arrow-clockwise" viewBox="0 0 16 16">
+                            <path fill-rule="evenodd" d="M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2v1z"/>
+                            <path d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384L8.41 4.658A.25.25 0 0 1 8 4.466z"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Loading Indicator -->
+        <div id="loading-indicator" class="text-center py-4 d-none">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Carregando...</span>
+            </div>
+            <p class="mt-2">Carregando dados do dashboard...</p>
+        </div>
+
+        <!-- Cards de Métricas -->
+        <div class="row g-3 mb-4" id="metrics-cards">
+            <div class="col-6 col-md-3">
+                <div class="card text-white bg-primary metric-card" data-bs-toggle="modal" data-bs-target="#acessosModal">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <h5 class="card-title">Acessos Hoje</h5>
+                                <h2 class="display-6">42</h2>
+                            </div>
+                            <div class="p-2 bg-white bg-opacity-25 rounded">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-eye" viewBox="0 0 16 16">
+                                    <path d="M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8zM1.173 8a13.133 13.133 0 0 1 1.66-2.043C4.12 4.668 5.88 3.5 8 3.5c2.12 0 3.879 1.168 5.168 2.457A13.133 13.133 0 0 1 14.828 8c-.058.087-.122.183-.195.288-.335.48-.83 1.12-1.465 1.755C11.879 11.332 10.119 12.5 8 12.5c-2.12 0-3.879-1.168-5.168-2.457A13.134 13.134 0 0 1 1.172 8z"/>
+                                    <path d="M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0z"/>
+                                </svg>
+                            </div>
+                        </div>
+                        <small>Clique para detalhes →</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card text-white bg-success metric-card" data-bs-toggle="modal" data-bs-target="#agendamentosModal">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <h5 class="card-title">Agendamentos</h5>
+                                <h2 class="display-6">15</h2>
+                            </div>
+                            <div class="p-2 bg-white bg-opacity-25 rounded">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-calendar-check" viewBox="0 0 16 16">
+                                    <path d="M10.854 7.146a.5.5 0 0 1 0 .708l-3 3a.5.5 0 0 1-.708 0l-1.5-1.5a.5.5 0 1 1 .708-.708L7.5 9.793l2.646-2.647a.5.5 0 0 1 .708 0z"/>
+                                    <path d="M3.5 0a.5.5 0 0 1 .5.5V1h8V.5a.5.5 0 0 1 1 0V1h1a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2h1V.5a.5.5 0 0 1 .5-.5zM1 4v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V4H1z"/>
+                                </svg>
+                            </div>
+                        </div>
+                        <small>Clique para detalhes →</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card text-white bg-warning metric-card">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <h5 class="card-title">Serviço Popular</h5>
+                                <h4 class="mt-2">Banho e Tosa</h4>
+                            </div>
+                            <div class="p-2 bg-white bg-opacity-25 rounded">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-star" viewBox="0 0 16 16">
+                                    <path d="M2.866 14.85c-.078.444.36.791.746.593l4.39-2.256 4.389 2.256c.386.198.824-.149.746-.592l-.83-4.73 3.522-3.356c.33-.314.16-.888-.282-.95l-4.898-.696L8.465.792a.513.513 0 0 0-.927 0L5.354 5.12l-4.898.696c-.441.062-.612.636-.283.95l3.523 3.356-.83 4.73zm4.905-2.767-3.686 1.894.694-3.957a.565.565 0 0 0-.163-.505L1.71 6.745l4.052-.576a.525.525 0 0 0 .393-.288L8 2.223l1.847 3.658a.525.525 0 0 0 .393.288l4.052.575-2.906 2.77a.565.565 0 0 0-.163.506l.694 3.957-3.686-1.894a.503.503 0 0 0-.461 0z"/>
+                                </svg>
+                            </div>
+                        </div>
+                        <small>Serviço mais procurado</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card text-white bg-info metric-card">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <h5 class="card-title">Temperatura</h5>
+                                <h2 class="display-6">24°C</h2>
+                            </div>
+                            <div class="p-2 bg-white bg-opacity-25 rounded">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-thermometer" viewBox="0 0 16 16">
+                                    <path d="M8 14a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/>
+                                    <path d="M8 0a2.5 2.5 0 0 0-2.5 2.5v7.55a3.5 3.5 0 1 0 5 0V2.5A2.5 2.5 0 0 0 8 0zM6.5 2.5a1.5 1.5 0 1 1 3 0v7.987l.167.15a2.5 2.5 0 1 1-3.333 0l.166-.15V2.5z"/>
+                                </svg>
+                            </div>
+                        </div>
+                        <small>Ambiente controlado</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gráficos -->
+        <div class="row mt-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span>Serviços Mais Procurados</span>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="chart-type-toggle">
+                            <label class="form-check-label" for="chart-type-toggle">Barras/ Pizza</label>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="servicosChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        Acessos por Dia da Semana
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="acessosChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dados do Arduino -->
+        <div class="row mt-4">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span>🌡️ Monitoramento Ambiental - Simulação Arduino</span>
+                        <span id="arduino-status" class="badge bg-success">Conectado</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="row text-center">
+                            <div class="col-md-4 environment-status">
+                                <h3 id="temperature-value">24°C</h3>
+                                <p>Temperatura</p>
+                                <div class="progress w-75 mt-2">
+                                    <div id="temperature-bar" class="progress-bar bg-info" role="progressbar" style="width: 60%"></div>
+                                </div>
+                            </div>
+                            <div class="col-md-4 environment-status">
+                                <h3 id="humidity-value">65%</h3>
+                                <p>Umidade</p>
+                                <div class="progress w-75 mt-2">
+                                    <div id="humidity-bar" class="progress-bar bg-success" role="progressbar" style="width: 65%"></div>
+                                </div>
+                            </div>
+                            <div class="col-md-4 environment-status">
+                                <h3 id="environment-status" class="status-ok">✅</h3>
+                                <p>Ambiente OK</p>
+                                <div id="environment-alert" class="alert alert-success mt-2 d-none" role="alert">
+                                    Ambiente dentro dos parâmetros ideais
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="last-updated">
+            Dados atualizados automaticamente a cada 30 segundos
+        </div>
+    </div>
+
+    <!-- Modal Acessos -->
+    <div class="modal fade" id="acessosModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Detalhes de Acessos</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Visão detalhada dos acessos ao sistema:</p>
+                    <ul>
+                        <li>Acessos hoje: 42</li>
+                        <li>Acessos na semana: 245</li>
+                        <li>Acessos no mês: 982</li>
+                        <li>Horário de pico: 10h-12h</li>
+                    </ul>
+                    <div class="mt-3">
+                        <canvas id="acessosDetalhadosChart" height="200"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Agendamentos -->
+    <div class="modal fade" id="agendamentosModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Detalhes dos Agendamentos</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <ul class="nav nav-tabs" id="agendamentosTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="hoje-tab" data-bs-toggle="tab" data-bs-target="#hoje" type="button" role="tab">Hoje</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="semana-tab" data-bs-toggle="tab" data-bs-target="#semana" type="button" role="tab">Esta Semana</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="mes-tab" data-bs-toggle="tab" data-bs-target="#mes" type="button" role="tab">Este Mês</button>
+                        </li>
+                    </ul>
+                    <div class="tab-content p-3" id="agendamentosTabsContent">
+                        <div class="tab-pane fade show active" id="hoje" role="tabpanel">
+                            <h6>Agendamentos para hoje (5)</h6>
+                            <div class="list-group">
+                                <div class="list-group-item d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="mb-1">Banho - Rex</h6>
+                                        <small class="text-muted">09:30 - Cliente: Maria Silva</small>
+                                    </div>
+                                    <span class="badge bg-primary rounded-pill">Confirmado</span>
+                                </div>
+                                <div class="list-group-item d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="mb-1">Tosa - Luna</h6>
+                                        <small class="text-muted">11:00 - Cliente: João Santos</small>
+                                    </div>
+                                    <span class="badge bg-primary rounded-pill">Confirmado</span>
+                                </div>
+                                <div class="list-group-item d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="mb-1">Consulta - Thor</h6>
+                                        <small class="text-muted">14:15 - Cliente: Ana Costa</small>
+                                    </div>
+                                    <span class="badge bg-warning rounded-pill">Pendente</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="tab-pane fade" id="semana" role="tabpanel">
+                            <h6>Agendamentos da semana (15)</h6>
+                            <p>Visão geral dos agendamentos para os próximos 7 dias.</p>
+                            <canvas id="agendamentosSemanaChart" height="200"></canvas>
+                        </div>
+                        <div class="tab-pane fade" id="mes" role="tabpanel">
+                            <h6>Agendamentos do mês (62)</h6>
+                            <p>Resumo mensal de agendamentos por serviço.</p>
+                            <canvas id="agendamentosMesChart" height="200"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Dados iniciais
+        let dashboardData = {
+            metricas: {
+                acessos_hoje: 42,
+                agendamentos_semana: 15,
+                servico_mais_popular: 'Banho e Tosa',
+                temperatura_atual: 24,
+                umidade: 65
+            },
+            servicos: ['Banho', 'Tosa', 'Veterinário', 'Adestramento', 'Hotel'],
+            demandas: [25, 18, 12, 8, 5],
+            dias: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'],
+            acessos_dia: [45, 52, 48, 55, 60, 75, 80]
+        };
+
+        // Elementos DOM
+        const loadingIndicator = document.getElementById('loading-indicator');
+        const metricsCards = document.getElementById('metrics-cards');
+        const refreshBtn = document.getElementById('refresh-btn');
+        const lastUpdatedTime = document.getElementById('last-updated-time');
+        const chartTypeToggle = document.getElementById('chart-type-toggle');
+        const temperatureValue = document.getElementById('temperature-value');
+        const humidityValue = document.getElementById('humidity-value');
+        const environmentStatus = document.getElementById('environment-status');
+        const environmentAlert = document.getElementById('environment-alert');
+        const arduinoStatus = document.getElementById('arduino-status');
+        const temperatureBar = document.getElementById('temperature-bar');
+        const humidityBar = document.getElementById('humidity-bar');
+
+        // Variáveis de gráficos
+        let servicosChart, acessosChart, acessosDetalhadosChart, agendamentosSemanaChart, agendamentosMesChart;
+        let isBarChart = true;
+
+        // Inicialização
+        document.addEventListener('DOMContentLoaded', function() {
+            initDashboard();
+            setupEventListeners();
+            startAutoRefresh();
+        });
+
+        function initDashboard() {
+            updateMetrics();
+            createCharts();
+            simulateArduinoData();
+        }
+
+        function setupEventListeners() {
+            // Botão de atualização
+            refreshBtn.addEventListener('click', function() {
+                refreshData();
+            });
+
+            // Toggle do tipo de gráfico
+            chartTypeToggle.addEventListener('change', function() {
+                isBarChart = !isBarChart;
+                updateChartType();
+            });
+
+            // Atualizar dados a cada 30 segundos
+            setInterval(refreshData, 30000);
+        }
+
+        function updateMetrics() {
+            // Atualiza os valores nos cards com os dados atuais
+            document.querySelector('.card.bg-primary h2').textContent = dashboardData.metricas.acessos_hoje;
+            document.querySelector('.card.bg-success h2').textContent = dashboardData.metricas.agendamentos_semana;
+            document.querySelector('.card.bg-warning h4').textContent = dashboardData.metricas.servico_mais_popular;
+            document.querySelector('.card.bg-info h2').textContent = `${dashboardData.metricas.temperatura_atual}°C`;
+        }
+
+        function createCharts() {
+            // Gráfico de serviços
+            const servicosCtx = document.getElementById('servicosChart').getContext('2d');
+            servicosChart = new Chart(servicosCtx, {
+                type: 'bar',
+                data: {
+                    labels: dashboardData.servicos,
+                    datasets: [{
+                        label: 'Demanda',
+                        data: dashboardData.demandas,
+                        backgroundColor: [
+                            'rgba(255, 99, 132, 0.8)',
+                            'rgba(54, 162, 235, 0.8)',
+                            'rgba(255, 206, 86, 0.8)',
+                            'rgba(75, 192, 192, 0.8)',
+                            'rgba(153, 102, 255, 0.8)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: true,
+                            text: 'Serviços Mais Procurados'
+                        }
+                    }
+                }
+            });
+
+            // Gráfico de acessos
+            const acessosCtx = document.getElementById('acessosChart').getContext('2d');
+            acessosChart = new Chart(acessosCtx, {
+                type: 'line',
+                data: {
+                    labels: dashboardData.dias,
+                    datasets: [{
+                        label: 'Acessos',
+                        data: dashboardData.acessos_dia,
+                        borderColor: 'rgba(255, 99, 132, 1)',
+                        backgroundColor: 'rgba(255, 99, 132, 0.1)',
+                        tension: 0.3,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        }
+                    }
+                }
+            });
+
+            // Gráfico de acessos detalhados (modal)
+            const acessosDetalhadosCtx = document.getElementById('acessosDetalhadosChart').getContext('2d');
+            acessosDetalhadosChart = new Chart(acessosDetalhadosCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['00-02', '02-04', '04-06', '06-08', '08-10', '10-12', '12-14', '14-16', '16-18', '18-20', '20-22', '22-24'],
+                    datasets: [{
+                        label: 'Acessos por horário',
+                        data: [2, 1, 0, 3, 8, 15, 12, 10, 9, 7, 4, 2],
+                        backgroundColor: 'rgba(54, 162, 235, 0.8)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+
+            // Gráfico de agendamentos da semana (modal)
+            const agendamentosSemanaCtx = document.getElementById('agendamentosSemanaChart').getContext('2d');
+            agendamentosSemanaChart = new Chart(agendamentosSemanaCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'],
+                    datasets: [{
+                        label: 'Agendamentos',
+                        data: [3, 2, 4, 1, 2, 2, 1],
+                        backgroundColor: 'rgba(75, 192, 192, 0.8)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                }
+            });
+
+            // Gráfico de agendamentos do mês (modal)
+            const agendamentosMesCtx = document.getElementById('agendamentosMesChart').getContext('2d');
+            agendamentosMesChart = new Chart(agendamentosMesCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Banho', 'Tosa', 'Veterinário', 'Adestramento', 'Hotel'],
+                    datasets: [{
+                        data: [25, 18, 12, 5, 2],
+                        backgroundColor: [
+                            'rgba(255, 99, 132, 0.8)',
+                            'rgba(54, 162, 235, 0.8)',
+                            'rgba(255, 206, 86, 0.8)',
+                            'rgba(75, 192, 192, 0.8)',
+                            'rgba(153, 102, 255, 0.8)'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                }
+            });
+        }
+
+        function updateChartType() {
+            // Alterna entre gráfico de barras e pizza
+            servicosChart.destroy();
+            
+            const servicosCtx = document.getElementById('servicosChart').getContext('2d');
+            servicosChart = new Chart(servicosCtx, {
+                type: isBarChart ? 'bar' : 'doughnut',
+                data: {
+                    labels: dashboardData.servicos,
+                    datasets: [{
+                        label: 'Demanda',
+                        data: dashboardData.demandas,
+                        backgroundColor: [
+                            'rgba(255, 99, 132, 0.8)',
+                            'rgba(54, 162, 235, 0.8)',
+                            'rgba(255, 206, 86, 0.8)',
+                            'rgba(75, 192, 192, 0.8)',
+                            'rgba(153, 102, 255, 0.8)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: true,
+                            text: 'Serviços Mais Procurados'
+                        }
+                    }
+                }
+            });
+        }
+
+        function simulateArduinoData() {
+            // Simula dados do Arduino
+            setInterval(() => {
+                // Gerar valores aleatórios dentro de faixas realistas
+                const newTemp = 20 + Math.floor(Math.random() * 10); // 20-30°C
+                const newHumidity = 50 + Math.floor(Math.random() * 30); // 50-80%
+                
+                // Atualizar valores
+                temperatureValue.textContent = `${newTemp}°C`;
+                humidityValue.textContent = `${newHumidity}%`;
+                
+                // Atualizar barras de progresso
+                temperatureBar.style.width = `${(newTemp - 15) * 3.33}%`; // 15-30°C -> 0-100%
+                humidityBar.style.width = `${newHumidity}%`;
+                
+                // Verificar status do ambiente
+                let status = '✅';
+                let statusClass = 'status-ok';
+                let alertClass = 'alert-success';
+                let alertText = 'Ambiente dentro dos parâmetros ideais';
+                
+                if (newTemp > 28 || newTemp < 18 || newHumidity > 75 || newHumidity < 55) {
+                    status = '⚠️';
+                    statusClass = 'status-warning';
+                    alertClass = 'alert-warning';
+                    alertText = 'Atenção: parâmetros próximos dos limites';
+                }
+                
+                if (newTemp > 30 || newTemp < 16 || newHumidity > 85 || newHumidity < 45) {
+                    status = '❌';
+                    statusClass = 'status-danger';
+                    alertClass = 'alert-danger';
+                    alertText = 'Alerta: parâmetros fora dos limites ideais';
+                }
+                
+                environmentStatus.textContent = status;
+                environmentStatus.className = statusClass;
+                
+                environmentAlert.className = `alert ${alertClass} mt-2`;
+                environmentAlert.textContent = alertText;
+                
+                // Simular desconexão ocasional do Arduino (5% de chance)
+                if (Math.random() < 0.05) {
+                    arduinoStatus.textContent = 'Desconectado';
+                    arduinoStatus.className = 'badge bg-danger';
+                    
+                    setTimeout(() => {
+                        arduinoStatus.textContent = 'Conectado';
+                        arduinoStatus.className = 'badge bg-success';
+                    }, 5000);
+                }
+                
+            }, 5000); // Atualiza a cada 5 segundos
+        }
+
+        function refreshData() {
+            // Mostrar indicador de carregamento
+            loadingIndicator.classList.remove('d-none');
+            metricsCards.style.opacity = '0.5';
+            
+            // Simular uma requisição ao servidor
+            setTimeout(() => {
+                // Atualizar dados com valores levemente diferentes
+                dashboardData.metricas.acessos_hoje = 40 + Math.floor(Math.random() * 10);
+                dashboardData.metricas.agendamentos_semana = 12 + Math.floor(Math.random() * 8);
+                dashboardData.metricas.temperatura_atual = 22 + Math.floor(Math.random() * 6);
+                
+                // Atualizar gráficos com dados levemente diferentes
+                dashboardData.demandas = dashboardData.demandas.map(val => {
+                    const variation = Math.floor(Math.random() * 5) - 2; // -2 a +2
+                    return Math.max(1, val + variation);
+                });
+                
+                dashboardData.acessos_dia = dashboardData.acessos_dia.map(val => {
+                    const variation = Math.floor(Math.random() * 10) - 3; // -3 a +6
+                    return Math.max(10, val + variation);
+                });
+                
+                // Atualizar métricas e gráficos
+                updateMetrics();
+                updateCharts();
+                
+                // Atualizar timestamp
+                const now = new Date();
+                lastUpdatedTime.textContent = now.toLocaleTimeString('pt-BR');
+                
+                // Esconder indicador de carregamento
+                loadingIndicator.classList.add('d-none');
+                metricsCards.style.opacity = '1';
+                
+                // Feedback visual no botão de atualização
+                refreshBtn.style.color = '#4361ee';
+                setTimeout(() => {
+                    refreshBtn.style.color = '';
+                }, 1000);
+                
+            }, 1000); // Simula um atraso de rede de 1 segundo
+        }
+
+        function updateCharts() {
+            // Atualizar dados dos gráficos
+            servicosChart.data.datasets[0].data = dashboardData.demandas;
+            servicosChart.update();
+            
+            acessosChart.data.datasets[0].data = dashboardData.acessos_dia;
+            acessosChart.update();
+        }
+
+        function startAutoRefresh() {
+            // Iniciar atualização automática a cada 30 segundos
+            setInterval(refreshData, 30000);
+        }
+    </script>
+</body>
+</html>

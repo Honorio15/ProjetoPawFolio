@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2>📊 Dashboard PawFolio</h2>
+    
+    <!-- Cards de Métricas -->
+    <div class="row">
+        <div class="col-md-3">
+            <div class="card text-white bg-primary">
+                <div class="card-body">
+                    <h5>Acessos Hoje</h5>
+                    <h2>{{ metricas.acessos_hoje|default:0 }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-success">
+                <div class="card-body">
+                    <h5>Agendamentos</h5>
+                    <h2>{{ metricas.agendamentos_semana|default:0 }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-warning">
+                <div class="card-body">
+                    <h5>Serviço Popular</h5>
+                    <h4>{{ metricas.servico_mais_popular|default:"—" }}</h4>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-info">
+                <div class="card-body">
+                    <h5>Temperatura</h5>
+                    <h2>{{ metricas.temperatura_atual|default:0 }}°C</h2>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Gráficos -->
+    <div class="row mt-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-body">
+                    <h5>Serviços Mais Procurados</h5>
+                    <canvas id="servicosChart" width="400" height="200"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-body">
+                    <h5>Acessos por Dia da Semana</h5>
+                    <canvas id="acessosChart" width="400" height="200"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dados do Arduino -->
+    <div class="row mt-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-body">
+                    <h5>🌡️ Monitoramento Ambiental - Simulação Arduino</h5>
+                    <div class="row text-center">
+                        <div class="col-md-4">
+                            <h3>{{ metricas.temperatura_atual|default:0 }}°C</h3>
+                            <p>Temperatura</p>
+                        </div>
+                        <div class="col-md-4">
+                            <h3>{{ metricas.umidade|default:0 }}%</h3>
+                            <p>Umidade</p>
+                        </div>
+                        <div class="col-md-4">
+                            <h3>✅</h3>
+                            <p>Ambiente OK</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+    {# Inserir dados JSON embutidos de forma segura para uso no JS #}
+    {{ servicos|json_script:"servicos-data" }}
+    {{ demandas|json_script:"demandas-data" }}
+    {{ dias|json_script:"dias-data" }}
+    {{ acessos_dia|json_script:"acessos-data" }}
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // Recupera dados JSON seguros gerados pelo filtro `json_script`
+        const servicosLabels = JSON.parse(document.getElementById('servicos-data').textContent || '[]');
+        const servicosDemandas = JSON.parse(document.getElementById('demandas-data').textContent || '[]');
+        const diasLabels = JSON.parse(document.getElementById('dias-data').textContent || '[]');
+        const acessosPorDia = JSON.parse(document.getElementById('acessos-data').textContent || '[]');
+
+        // Gráfico de serviços
+        const servicosCtx = document.getElementById('servicosChart').getContext('2d');
+        new Chart(servicosCtx, {
+            type: 'bar',
+            data: {
+                labels: servicosLabels,
+                datasets: [{
+                    label: 'Demanda',
+                    data: servicosDemandas,
+                    backgroundColor: 'rgba(54, 162, 235, 0.8)'
+                }]
+            }
+        });
+
+        // Gráfico de acessos
+        const acessosCtx = document.getElementById('acessosChart').getContext('2d');
+        new Chart(acessosCtx, {
+            type: 'line',
+            data: {
+                labels: diasLabels,
+                datasets: [{
+                    label: 'Acessos',
+                    data: acessosPorDia,
+                    borderColor: 'rgba(255, 99, 132, 1)',
+                    tension: 0.1
+                }]
+            }
+        });
+    </script>
+{% endblock %}
